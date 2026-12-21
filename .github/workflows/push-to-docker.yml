@@ -14,17 +14,6 @@ jobs:
       - 
         name: Checkout
         uses: actions/checkout@v7
-      - 
-        name: Free Disk Space
-        uses: jlumbroso/free-disk-space@v2
-        with:
-          preinstalled-runtimes: true
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: true
-          docker-images: true
-          swap-storage: true
       -
         name: Set up QEMU
         uses: docker/setup-qemu-action@v4
