@@ -1,0 +1,14 @@
+#!/bin/bash
+# Steam launch options: smooth-motion %command%
+# Turns on NVIDIA Smooth Motion (driver frame generation) for one game: on RTX 30 through the
+# patched layer from init_smooth_motion.sh, on RTX 40/50 through NVIDIA's own layer.
+if [ -f "$HOME/.local/share/vulkan/implicit_layer.d/nvpresent_sm86.json" ]; then
+    # The patched layer, not NVIDIA's (which refuses RTX 30). A graphics queue for presenting
+    # avoids hangs seen with the default async compute queue.
+    export NVPRESENT_SM86=1 NVPRESENT_QUEUE_FAMILY=1 DISABLE_LAYER_NV_PRESENT_1=1
+    echo "[smooth-motion] RTX 30 layer for: $*" >&2
+else
+    echo "[smooth-motion] NVIDIA's own layer (no RTX 30 layer installed; set SMOOTH_MOTION_SM86=1 on RTX 30)" >&2
+fi
+export NVPRESENT_ENABLE_SMOOTH_MOTION=1
+exec "$@"

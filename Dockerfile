@@ -103,6 +103,17 @@ RUN curl -fsSL https://raw.githubusercontent.com/filebrowser/get/master/get.sh |
 COPY scripts/ /usr/local/bin/scripts/
 RUN chmod +x /usr/local/bin/scripts/*.sh
 
+# NVIDIA Smooth Motion on RTX 30: the patcher is fetched here (newest version on every build),
+# the driver is patched at container start by init_smooth_motion.sh. A failed clone only logs a warning there.
+COPY smooth-motion/smooth-motion /usr/local/bin/smooth-motion
+RUN chmod +x /usr/local/bin/smooth-motion && \
+    if git clone -q --depth 1 https://github.com/Arny8/SmoothMotion_sm86_linux.git /opt/smooth-motion-sm86; then \
+        git -C /opt/smooth-motion-sm86 rev-parse --short HEAD > /opt/smooth-motion-sm86/COMMIT && \
+        rm -rf /opt/smooth-motion-sm86/.git; \
+    else \
+        echo "WARNING: could not fetch the Smooth Motion patcher"; rm -rf /opt/smooth-motion-sm86; \
+    fi
+
 # We overwrite entrypoint with your modified version
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh

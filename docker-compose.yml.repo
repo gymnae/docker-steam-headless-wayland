@@ -65,5 +65,6 @@ services:
       #- SUNSHINE_CSRF_ALLOWED_ORIGINS=https://sunshine.example.com  # Extra Web UI origins (comma-separated), added to the auto-detected https://<container-ip>:47990
       #- DLSSG_SM86=1                 # Download the dlssg_for_sm86 mod for GE-Proton-dlssg (DLSS Frame Generation on RTX 20/30, see README)
       #- DLSSG_SM86_VERSION=latest    # Or a release tag of dlssg_for_sm86, e.g. 0.4.3-bugfix2
+      #- SMOOTH_MOTION_SM86=1         # Patch NVIDIA Smooth Motion for RTX 30 at start; per game: launch options "smooth-motion %command%" (see README)
       - NVIDIA_VISIBLE_DEVICES=all
       - NVIDIA_DRIVER_CAPABILITIES=all

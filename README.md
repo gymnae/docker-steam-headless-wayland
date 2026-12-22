@@ -185,6 +185,21 @@ Each time the game starts, the tool links the mod next to the game's binary (the
 
 This is experimental: dlssg-open has been tested on a few games and GPUs. The image builds dlssg-open's two DLLs from source on every image build, on top of the newest GE-Proton and dxvk-nvapi. If that build fails, the image is published without GE-Proton-dlssg and the container logs a warning.
 
+### Optional: NVIDIA Smooth Motion on RTX 30 (experimental)
+
+Smooth Motion is frame generation in NVIDIA's driver: it doubles the frame rate of almost any game, without the game supporting frame generation. It works for every Proton game that draws through Vulkan (DX9–11 through DXVK, DX12 through VKD3D), not for native OpenGL games. NVIDIA only enables it on RTX 40 / 50; the community patcher [SmoothMotion_sm86_linux](https://github.com/Arny8/SmoothMotion_sm86_linux) unlocks it on RTX 30. The picture is worse than DLSS-G or a game's own FSR / XeSS frame generation, because the driver only sees finished frames, so prefer those where a game has them.
+
+1. Set `SMOOTH_MOTION_SM86=1` in your `docker-compose.yml` and restart the container. At every start it patches a copy of the image's NVIDIA Smooth Motion library into `/home/steam/.local/share/nvpresent-sm86`; the driver itself is not changed.
+2. In the game's *Properties → General → Launch Options*, enter `smooth-motion %command%`, with a normal Proton (not GE-Proton-dlssg: don't stack two frame generators).
+
+On RTX 40 / 50, skip step 1: `smooth-motion %command%` turns on NVIDIA's own Smooth Motion.
+
+* **Check:** the container log shows `[Smooth Motion]` at start and `[smooth-motion]` when a game starts. For the frame rate use Steam's FPS counter (*Settings → In Game*); MangoHud may show a black picture together with Smooth Motion.
+* **Base frame rate:** it needs about 50–60 real fps to look good, and adds about one frame of input lag.
+* **Known problems:** a game that changes its resolution or window mode can silently fall back to no frame generation; running out of video memory crashes the game. 32-bit games need `PROTON_USE_WOW64=1` as well.
+* **Driver updates:** the patch finds its places in the driver by pattern. If a new driver in an image update changes them, the container logs a warning and Smooth Motion stays off until the patcher is updated (the image fetches its newest version on every build).
+* **Anti-cheat:** single-player games only, to be safe.
+
 ## Non-Proxmox use
 
 The steps for setting up  docker-compose.yml, accessing Sunshine, and using the file browser are the same as for Proxmox. Please see the doc above. You need to know the IP address of your Docker host and use that IP in your browser instead

@@ -32,7 +32,7 @@ chown root:video /dev/input/event* 2>/dev/null || true
 
 # --- 2. INIT MODULES ---
 # CRITICAL FIX: Removed 'watchdog' from this synchronous loop
-for script in init_system init_audio init_proton init_dlssg init_sunshine init_filebrowser; do
+for script in init_system init_audio init_proton init_dlssg init_smooth_motion init_sunshine init_filebrowser; do
     if [ -x "/usr/local/bin/scripts/${script}.sh" ]; then
         /usr/local/bin/scripts/${script}.sh
     fi

@@ -34,7 +34,7 @@ Pushing to `hyprland` (the main branch) builds and publishes `gymnae/steam-headl
 
 ## Architecture
 
-**Boot (`entrypoint.sh`, root).** Runs the `init_*` scripts once, in order: system (dbus, udevd, limits), audio (PipeWire and the `sunshine-stereo` null sink), proton, sunshine, filebrowser. It then starts `watchdog.sh` in the background and enters the supervisor loop. Init runs under `set -e`, so a failing init script aborts the container.
+**Boot (`entrypoint.sh`, root).** Runs the `init_*` scripts once, in order: system (dbus, udevd, limits), audio (PipeWire and the `sunshine-stereo` null sink), proton, dlssg, smooth_motion (both opt-in, see below), sunshine, filebrowser. It then starts `watchdog.sh` in the background and enters the supervisor loop. Init runs under `set -e`, so a failing init script aborts the container.
 
 **Supervisor loop.** Each iteration tears down the old session, re-triggers udev and re-applies device permissions, starts seatd, launches `steam-session.sh` as `steam`, waits for the Wayland socket, then starts Sunshine as root (KMS capture) and filebrowser. The loop restarts when the session process dies or `/tmp/trigger_restart` appears. PipeWire, dbus and the watchdog live outside this loop and survive session restarts.
 
@@ -52,6 +52,8 @@ Both outlive Hyprland, so the supervisor kills them on teardown and each kills o
 `/tmp/stream_active` exists between `wake` and `low`, so the delayed `stream_power.sh boot` doesn't drop the display under a live stream.
 
 **DLSS-G on RTX 20/30 (`dlssg/`).** The Dockerfile's `dlssg-build` stage runs `build-dlssg-open.sh`: it builds dlssg-open's `nvcuda.dll` and its dxvk-nvapi patch, merged onto dxvk-nvapi master with a fallback to the patch's base commit. The GE-Proton step runs `make-proton-variant.sh`, which makes `GE-Proton-dlssg`: a hard-linked copy with the two DLLs swapped, whose `toolmanifest.vdf` starts `dlssg-launch` before `proton`. The copy has to be made in the same `RUN` as the GE-Proton download, or every hard-linked file is stored twice. `dlssg-launch` runs inside Steam's runtime container: it links the mod that `init_dlssg.sh` downloaded into the game folder and sets the environment. Every step skips itself on failure instead of failing the image build or the container.
+
+**Smooth Motion on RTX 30 (`smooth-motion/`, `init_smooth_motion.sh`).** The image clones Arny8/SmoothMotion_sm86_linux into `/opt/smooth-motion-sm86`; with `SMOOTH_MOTION_SM86=1`, every container start runs its `install.sh` as `steam` against the image's `libnvidia-present.so`, which writes the patched library and Vulkan layer manifests into the steam user's home. Patched NVIDIA binaries must never go into the image. The per-game wrapper `/usr/local/bin/smooth-motion` sets the layer's environment.
 
 **Watchdog (every 5 s).** Fixes permissions on hotplugged input devices, mirrors hidraw nodes into the container's `/dev`, and keeps the default sink and all audio streams on a Sunshine sink.
 
