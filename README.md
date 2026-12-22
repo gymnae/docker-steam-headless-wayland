@@ -164,6 +164,27 @@ Since this image is not designed to expose the resulting container to the intern
 * Console mode is also available
 
 
+### Optional: DLSS Frame Generation on RTX 20 / 30 (experimental)
+
+NVIDIA only offers DLSS Frame Generation (DLSS-G) on RTX 40 and newer. The community mod [dlssg_for_sm86](https://github.com/sdli1995/dlssg_for_sm86) runs it on RTX 30 and RTX 20 cards, in games that have a DLSS Frame Generation option (e.g. Cyberpunk 2077). Under Proton it also needs [dlssg-open](https://github.com/dniminenn/dlssg-open), which this image builds into an extra compatibility tool, **GE-Proton-dlssg**. RTX 40 / 50 cards don't need any of this.
+
+1. Set `DLSSG_SM86=1` in your `docker-compose.yml` and restart the container. It downloads the mod in the background (about 150 MB, once per version) into `/home/steam/.local/share/dlssg-sm86`.
+2. In Steam, open the game's *Properties → Compatibility*, force a compatibility tool and pick **GE-Proton… + DLSS-G (RTX 20/30)**. The name stays the same across image updates, so this choice survives them.
+3. Start the game and turn on DLSS Frame Generation in its graphics settings.
+
+Each time the game starts, the tool links the mod next to the game's binary (the folder holding `sl.interposer.dll`, or an Unreal Engine game's `*-Win64-Shipping.exe`) and sets the environment it needs. You don't set any launch options. Switching the game back to another Proton turns the mod off; the links it leaves in the game folder are then ignored.
+
+* **Settings:** `/home/steam/.config/dlssg_sm86.ini` applies to all games and defaults to 2X frame generation (the mod's own default is 4X). A real `dlssg_sm86.ini` in a game's folder overrides it.
+* **Pin a version:** `DLSSG_SM86_VERSION=0.4.3-bugfix2` instead of the latest release
+* **Launch options, if needed:**
+  * `DLSSG_SM86_PROXY=dbghelp %command%`: the mod loads as `winmm.dll` by default. Pick another name (`version`, `dbghelp`, `dinput8`) if another mod, e.g. REFramework, already uses it.
+  * `DLSSG_SM86_DIR=bin/x64 %command%`: the folder of the game's binary, if it isn't found on its own
+  * `DLSSG_SM86_OFF=1 %command%`: start without the mod
+* **Something not working?** The tool's `[dlssg-launch]` messages and the download's `[DLSS-G]` messages are in the container log (`docker compose logs`). The mod logs to `dlssg_sm86/logs/` in the download folder; set `[Logging] Level=2` in the INI for more detail.
+* **Single-player only:** never use it in online games with anti-cheat.
+
+This is experimental: dlssg-open has been tested on a few games and GPUs. The image builds dlssg-open's two DLLs from source on every image build, on top of the newest GE-Proton and dxvk-nvapi. If that build fails, the image is published without GE-Proton-dlssg and the container logs a warning.
+
 ## Non-Proxmox use
 
 The steps for setting up  docker-compose.yml, accessing Sunshine, and using the file browser are the same as for Proxmox. Please see the doc above. You need to know the IP address of your Docker host and use that IP in your browser instead

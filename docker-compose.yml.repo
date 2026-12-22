@@ -63,5 +63,7 @@ services:
       #- SUNSHINE_GAMEPAD=auto        # Emulated pad: auto (default, matches the client), ds5, xone, switch
       #- SUNSHINE_LOG_LEVEL=info      # Sunshine log level: verbose, debug, info, warning, error
       #- SUNSHINE_CSRF_ALLOWED_ORIGINS=https://sunshine.example.com  # Extra Web UI origins (comma-separated), added to the auto-detected https://<container-ip>:47990
+      #- DLSSG_SM86=1                 # Download the dlssg_for_sm86 mod for GE-Proton-dlssg (DLSS Frame Generation on RTX 20/30, see README)
+      #- DLSSG_SM86_VERSION=latest    # Or a release tag of dlssg_for_sm86, e.g. 0.4.3-bugfix2
       - NVIDIA_VISIBLE_DEVICES=all
       - NVIDIA_DRIVER_CAPABILITIES=all

@@ -1,4 +1,13 @@
 # /Dockerfile
+
+# --- Build stage: dlssg-open for the GE-Proton-dlssg compatibility tool (DLSS-G on RTX 20/30) ---
+# Only the two DLLs it builds reach the final image. A failed build leaves /out empty, which skips the tool.
+FROM cachyos/cachyos-v3:latest AS dlssg-build
+RUN pacman -Syu --noconfirm --needed git make python meson ninja mingw-w64-gcc && \
+    rm -rf /var/cache/pacman/pkg/* /var/lib/pacman/sync/*
+COPY dlssg/build-dlssg-open.sh /usr/local/bin/build-dlssg-open.sh
+RUN bash /usr/local/bin/build-dlssg-open.sh /out
+
 FROM cachyos/cachyos-v3:latest
 
 RUN printf "\n[lizardbyte-beta]\nSigLevel = Optional\nServer = https://github.com/LizardByte/pacman-repo/releases/download/beta\n" >> /etc/pacman.conf
@@ -64,13 +73,18 @@ RUN git clone https://codeberg.org/fabiscafe/game-devices-udev.git /tmp/gdu && \
     cp /tmp/gdu/src/*.rules /etc/udev/rules.d/ && \
     rm -rf /tmp/gdu
 
-# 3. Install Proton-GE
+# 3. Install Proton-GE, plus GE-Proton-dlssg made from it. Both must happen in this one step:
+#    GE-Proton-dlssg is a hard-linked copy, which only costs no space within the same layer.
+COPY --from=dlssg-build /out/ /opt/dlssg-open/
+COPY dlssg/ /opt/dlssg/
 RUN mkdir -p /usr/share/steam/compatibilitytools.d/ && \
     curl -s https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest \
     | grep -o 'https://[^"]*\.tar\.gz' | grep -v 'aarch64' | head -n 1 \
     | xargs curl -L -o /tmp/proton-ge.tar.gz && \
     tar -xf /tmp/proton-ge.tar.gz -C /usr/share/steam/compatibilitytools.d/ && \
-    rm /tmp/proton-ge.tar.gz
+    rm /tmp/proton-ge.tar.gz && \
+    bash /opt/dlssg/make-proton-variant.sh "$(ls -d /usr/share/steam/compatibilitytools.d/GE-Proton[0-9]* | head -n 1)" \
+        /opt/dlssg-open /opt/dlssg/dlssg-launch
     
 # 4. Setup User 'steam'
 # CRITICAL: 'render' group is included here. Do not remove it.

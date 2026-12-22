@@ -51,6 +51,8 @@ Both outlive Hyprland, so the supervisor kills them on teardown and each kills o
 
 `/tmp/stream_active` exists between `wake` and `low`, so the delayed `stream_power.sh boot` doesn't drop the display under a live stream.
 
+**DLSS-G on RTX 20/30 (`dlssg/`).** The Dockerfile's `dlssg-build` stage runs `build-dlssg-open.sh`: it builds dlssg-open's `nvcuda.dll` and its dxvk-nvapi patch, merged onto dxvk-nvapi master with a fallback to the patch's base commit. The GE-Proton step runs `make-proton-variant.sh`, which makes `GE-Proton-dlssg`: a hard-linked copy with the two DLLs swapped, whose `toolmanifest.vdf` starts `dlssg-launch` before `proton`. The copy has to be made in the same `RUN` as the GE-Proton download, or every hard-linked file is stored twice. `dlssg-launch` runs inside Steam's runtime container: it links the mod that `init_dlssg.sh` downloaded into the game folder and sets the environment. Every step skips itself on failure instead of failing the image build or the container.
+
 **Watchdog (every 5 s).** Fixes permissions on hotplugged input devices, mirrors hidraw nodes into the container's `/dev`, and keeps the default sink and all audio streams on a Sunshine sink.
 
 ## Constraints that are easy to break

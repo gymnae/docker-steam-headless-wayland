@@ -1,0 +1,121 @@
+#!/bin/bash
+# Steam runs this instead of 'proton' for games set to the GE-Proton-dlssg compatibility tool
+# (toolmanifest.vdf). It links the dlssg_for_sm86 mod (downloaded by init_dlssg.sh) next to the
+# game's binary, sets the environment dlssg-open needs and then starts Proton as usual.
+#
+# Optional launch options:
+#   DLSSG_SM86_PROXY=dbghelp   proxy DLL name: winmm (default), version, dbghelp, dinput8, dxgi, d3d12.
+#                              Change it when another mod (e.g. REFramework) already uses that name.
+#   DLSSG_SM86_DIR=bin/x64     folder of the game binary, relative to the game's install folder,
+#                              when it is not found on its own
+#   DLSSG_SM86_OFF=1           start the game unchanged
+
+HERE=$(dirname "$0")
+DATA="$HOME/.local/share/dlssg-sm86"
+MOD="$DATA/current"
+INI="$HOME/.config/dlssg_sm86.ini"
+PROXY=${DLSSG_SM86_PROXY:-winmm}
+GAME_ROOT=${STEAM_COMPAT_INSTALL_PATH%/}
+
+log() { echo "[dlssg-launch] $*" >&2; }
+
+# Folders that should get the mod: the folder of the binary that renders, which loads the proxy
+find_targets() {
+    if [ -n "$DLSSG_SM86_DIR" ]; then
+        echo "$GAME_ROOT/${DLSSG_SM86_DIR#/}"
+        return
+    fi
+    local dir found=""
+    # Streamline (sl.interposer.dll) normally sits next to the game binary (e.g. Cyberpunk's bin/x64)
+    while IFS= read -r dir; do
+        if compgen -G "$dir/*.exe" > /dev/null; then
+            echo "$dir"
+            found=1
+        fi
+    done < <(find "$GAME_ROOT" -iname 'sl.interposer.dll' -printf '%h\n' 2>/dev/null | sort -u)
+    [ -n "$found" ] && return
+    # Unreal Engine keeps Streamline under Engine/Plugins; its game binary is *-Win64-Shipping.exe
+    find "$GAME_ROOT" -ipath '*/binaries/win64/*-win64-shipping.exe' -printf '%h\n' 2>/dev/null | sort -u
+}
+
+# link_into <dir>: put the proxy, the INI and the mod folder into <dir>, as symlinks
+link_into() {
+    local dir=$1 src name link
+    if [ "$PROXY" = version ]; then src="$MOD/version.dll"; else src="$MOD/alternatives/$PROXY.dll"; fi
+    if [ ! -f "$src" ]; then
+        log "unknown DLSSG_SM86_PROXY '$PROXY'"
+        return 1
+    fi
+    if [ -e "$dir/$PROXY.dll" ] && [ ! -L "$dir/$PROXY.dll" ]; then
+        log "$dir/$PROXY.dll belongs to the game or another mod; pick another DLSSG_SM86_PROXY"
+        return 1
+    fi
+    # Only one proxy of this mod may sit in a folder: drop our links under the other names
+    for name in version winmm dbghelp dinput8 dxgi d3d12; do
+        link="$dir/$name.dll"
+        if [ "$name" != "$PROXY" ] && [ -L "$link" ] && [[ $(readlink "$link") == "$DATA"/* ]]; then
+            rm -f "$link"
+        fi
+    done
+    ln -sfn "$src" "$dir/$PROXY.dll"
+    if [ ! -e "$dir/dlssg_sm86" ] || [ -L "$dir/dlssg_sm86" ]; then
+        ln -sfn "$MOD/dlssg_sm86" "$dir/dlssg_sm86"
+    fi
+    # A real INI in the game folder overrides the shared one
+    if [ ! -e "$dir/dlssg_sm86.ini" ] || [ -L "$dir/dlssg_sm86.ini" ]; then
+        ln -sfn "$INI" "$dir/dlssg_sm86.ini"
+    fi
+    log "mod linked into $dir (proxy $PROXY.dll)"
+}
+
+setup() {
+    case "$1" in
+        run|waitforexitandrun) ;;
+        *) return ;;
+    esac
+    if [ -n "$DLSSG_SM86_OFF" ]; then
+        log "DLSSG_SM86_OFF is set, starting the game unchanged"
+        return
+    fi
+    if [ ! -f "$MOD/dlssg_sm86.ini" ]; then
+        log "dlssg_for_sm86 is not downloaded (set DLSSG_SM86=1 on the container), starting the game unchanged"
+        return
+    fi
+    # Written by init_dlssg.sh from nvidia-smi: DLSSG_CC=8.6, DLSSG_SM=86
+    local DLSSG_CC=8.6 DLSSG_SM=86
+    [ -f "$DATA/gpu.env" ] && . "$DATA/gpu.env"
+    if [ "${DLSSG_SM:-0}" -ge 89 ]; then
+        log "this GPU supports DLSS-G natively, starting the game unchanged"
+        return
+    fi
+    if [ -z "$GAME_ROOT" ] || [ ! -d "$GAME_ROOT" ]; then
+        log "game folder unknown (STEAM_COMPAT_INSTALL_PATH), starting the game unchanged"
+        return
+    fi
+
+    local dir found="" linked=""
+    while IFS= read -r dir; do
+        [ -d "$dir" ] || continue
+        found=1
+        link_into "$dir" && linked=1
+    done < <(find_targets)
+    if [ -z "$found" ]; then
+        log "no folder for the mod found in $GAME_ROOT; set DLSSG_SM86_DIR. Starting the game unchanged"
+        return
+    fi
+    if [ -z "$linked" ]; then
+        log "mod not linked (see above), starting the game unchanged"
+        return
+    fi
+
+    export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}$PROXY=n,b"
+    export NVCUDA_LITE_CC=$DLSSG_CC
+    export DXVK_NVAPI_CUBIN_RETARGET_SM=$DLSSG_SM
+    export PROTON_ENABLE_NVAPI=1
+    # These make Proton copy its own nvcuda over dlssg-open's
+    unset PROTON_NVIDIA_NVCUDA PROTON_NVIDIA_LIBS
+    log "NVCUDA_LITE_CC=$NVCUDA_LITE_CC DXVK_NVAPI_CUBIN_RETARGET_SM=$DXVK_NVAPI_CUBIN_RETARGET_SM WINEDLLOVERRIDES=$WINEDLLOVERRIDES"
+}
+
+setup "$1"
+exec "$HERE/proton" "$@"

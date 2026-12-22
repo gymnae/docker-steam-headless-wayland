@@ -3,6 +3,8 @@ on:
   push:
     branches:
       - hyprland
+      # Feature branches publish under their own tag (gymnae/steam-headless:<branch>), not latest
+      - dlssg
   schedule:
     - cron: '0 2 * * 0' # Weekly on Sundays at 02:00
   workflow_dispatch: # Allows manual triggering
@@ -33,7 +35,7 @@ jobs:
           context: .
           platforms: linux/amd64
           push: true
-          tags: gymnae/steam-headless:latest
+          tags: gymnae/steam-headless:${{ github.ref_name == 'hyprland' && 'latest' || github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
