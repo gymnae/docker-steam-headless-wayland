@@ -3,8 +3,6 @@ on:
   push:
     branches:
       - hyprland
-      # Feature branches publish under their own tag (gymnae/steam-headless:<branch>), not latest
-      - dlssg
   schedule:
     - cron: '0 2 * * 0' # Weekly on Sundays at 02:00
   workflow_dispatch: # Allows manual triggering
