@@ -30,6 +30,7 @@ services:
       - ./sunshine-conf:/home/steam/.config/sunshine
       ## uncomment and adapt path if you want to mount external storage for your steam library
       # - /mnt/localgames:/home/steam/external_library:rw
+      ## for Lutris (GOG, Flatpak) games on it, also set GAMES_DIR below to the path after the colon
       - /dev/input:/dev/input
     devices:
       - /dev/fuse
@@ -58,6 +59,7 @@ services:
       - LANG=de_DE.UTF-8             
       - KEYBOARD_LAYOUT=de          # XKB layout code (de, us, fr, etc.) 
       - TZ=Europe/Berlin
+      #- GAMES_DIR=/home/steam/external_library  # Mounted folder (path in the container) for Lutris and Flatpak games, see README
       #- STREAM_IDLE_MINUTES=30      # End the stream after this long without input (0 = never)
       #- STREAM_LOW_POWER_MODE=640x480@30  # Display mode while nobody streams
       #- SUNSHINE_GAMEPAD=auto        # Emulated pad: auto (default, matches the client), ds5, xone, switch

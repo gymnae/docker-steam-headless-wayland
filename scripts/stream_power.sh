@@ -1,7 +1,7 @@
 #!/bin/bash
 # Power state of the session while nobody is streaming.
-#   low  - close running games and drop the display to a tiny mode. Hyprland and Steam keep
-#          running, so Steam still downloads updates, but the GPU idles.
+#   low  - close running games and drop the display to a tiny mode. Hyprland, Steam and Lutris
+#          keep running, so they still download games and updates, but the GPU idles.
 #   wake - restore the session's mode before a stream starts.
 #   boot - go low after startup unless a stream started in the meantime.
 #
@@ -23,13 +23,39 @@ descendants() {
     done
 }
 
+# Lutris may be downloading or installing, so of its processes only the games are listed. It runs
+# games and installers alike under lutris-wrapper, but sets GAME_NAME for games only.
+lutris_games() {
+    local pid
+    for pid in "$@"; do
+        tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q '/lutris-wrapper ' || continue
+        # As steam: root needs CAP_SYS_PTRACE to read another user's environment
+        runuser -u steam -- grep -qz '^GAME_NAME=' "/proc/$pid/environ" 2>/dev/null || continue
+        echo "$pid"
+        descendants "$pid"
+    done
+}
+
+is_lutris() {
+    tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null | grep -qE '^[^ ]*python[0-9.]* [^ ]*/lutris( |$)'
+}
+
 close_games() {
-    local pids="" reaper
+    local pids="" reaper tree pid lutris
     # Steam starts every game under 'reaper SteamLaunch AppId=...'
     for reaper in $(pgrep -f "reaper SteamLaunch"); do
-        pids="$pids $reaper $(descendants "$reaper")"
+        tree=$(descendants "$reaper")
+        lutris=false
+        for pid in $tree; do
+            is_lutris "$pid" && lutris=true && break
+        done
+        if $lutris; then
+            pids="$pids $(lutris_games $tree)"
+        else
+            pids="$pids $reaper $tree"
+        fi
     done
-    [ -z "${pids// }" ] && return
+    [ -z "${pids//[[:space:]]/}" ] && return
 
     echo "    -> Closing running games" >> $LOG
     kill -TERM $pids 2>/dev/null

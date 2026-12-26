@@ -88,6 +88,26 @@ hl.window_rule({
     float = true,
 })
 
+-- Lutris covers Big Picture instead of being tiled next to it; its dialogs, installers and store
+-- logins open as floating windows on top.
+hl.window_rule({
+    name = "lutris-fullscreen",
+    match = {
+        class = "^(net\\.lutris\\.Lutris)$",
+        title = "^(Lutris)$",
+    },
+    fullscreen = true,
+})
+
+hl.window_rule({
+    name = "lutris-dialogs-float",
+    match = {
+        class = "^(net\\.lutris\\.Lutris)$",
+        title = "negative:^(Lutris)$",
+    },
+    float = true,
+})
+
 hl.window_rule({
     name = "immediate-for-all-windows",
     match = {

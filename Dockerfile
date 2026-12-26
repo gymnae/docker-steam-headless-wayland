@@ -15,6 +15,10 @@ RUN printf "\n[lizardbyte-beta]\nSigLevel = Optional\nServer = https://github.co
 # Skip docs, man pages and unused translations (keeps en/de) on every package install
 RUN sed -i '/^\[options\]/a NoExtract = usr/share/doc/* usr/share/man/* usr/share/info/* usr/share/gtk-doc/* usr/share/help/*\nNoExtract = usr/share/locale/* !usr/share/locale/en* !usr/share/locale/de* !usr/share/locale/locale.alias' /etc/pacman.conf
 
+# Docker's build sandbox can't give pacman's hooks their own network namespace, and pacman then skips them.
+# Without the caches they generate (GSettings, MIME types, icons), GTK apps like Lutris crash at startup.
+RUN sed -i '/^\[options\]/a DisableSandboxNetwork' /etc/pacman.conf
+
 # 1. Install Core & Universal Gaming Packages
 RUN pacman -Syu --noconfirm && \
     pacman -S --noconfirm \
@@ -37,6 +41,10 @@ RUN pacman -Syu --noconfirm && \
    # standalone wine & lutris
     wine-cachyos \
     lutris \
+    # For Lutris: Flathub games, Windows games through Proton, GOG installers
+    flatpak \
+    umu-launcher \
+    innoextract \
     # Radeon
     vulkan-radeon \
     lib32-vulkan-radeon \
@@ -66,7 +74,10 @@ RUN pacman -Syu --noconfirm && \
     libinput \
     libinput-tools \
     # 'pacman -Scc --noconfirm' answers "No" to the cache prompt, so delete explicitly
-    && rm -rf /var/cache/pacman/pkg/* /var/lib/pacman/sync/*
+    && rm -rf /var/cache/pacman/pkg/* /var/lib/pacman/sync/* \
+    # Fail the build if the hooks were skipped again
+    && test -s /usr/share/glib-2.0/schemas/gschemas.compiled \
+    && test -s /usr/share/mime/mime.cache
 
 # 2. Install Game Device Rules
 RUN git clone https://codeberg.org/fabiscafe/game-devices-udev.git /tmp/gdu && \

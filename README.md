@@ -16,7 +16,7 @@ This image does the following:
  5. Supports multiple concurrent Gamepad inputs, Keyboard, and Mouse
  6. Keyboard locale and layout can be adjusted on the fly
  7. Currently optimized for Steam
- 8. Auxiliary tooling is included: Lutris, Proton-GE
+ 8. Auxiliary tooling is included: Lutris (GOG, Flathub), Proton-GE
  9. Primarily designed to run inside an LXC / Docker environment on Proxmox
 10. Integrated [file browser ](https://filebrowser.org/index.html)for directly fiddling with config files and data in the container
 11. **Should also work on any Linux Docker Host - see requirements and limitations**
@@ -163,6 +163,21 @@ Since this image is not designed to expose the resulting container to the intern
 * No login required
 * Console mode is also available
 
+
+### GOG and Flatpak games with Lutris
+
+Lutris installs games from GOG, Flathub and other sources, and starts from Steam like a game.
+
+1. Mount your games folder in `docker-compose.yml` and set `GAMES_DIR` to its path *inside the container*, e.g. `/home/steam/external_library`. The `steam` user (uid 1000) must be able to write to it. Use a Linux filesystem: Flatpak and Wine are unreliable on NTFS or SMB.
+2. Recreate the container (`docker compose up -d`).
+3. In Steam, choose *Add a Game → Add a Non-Steam Game* and pick Lutris. Start it from your library.
+4. In Lutris, turn on the GOG and Flathub sources in the preferences, and log in to GOG.
+5. To start an installed game directly from Big Picture, right-click it in Lutris and create a Steam shortcut, then restart Steam.
+
+* **Where things go:** Lutris games in `$GAMES_DIR/lutris`, Flatpak apps and runtimes in `$GAMES_DIR/flatpak`. Settings, logins and Flatpak saves (`~/.var/app`) stay in `/home/steam`. Without `GAMES_DIR`, games go to `/home/steam/Games`.
+* **Your own folder wins:** `GAMES_DIR` only sets Lutris' default installation folder if none is set yet. Change it later in Lutris' preferences.
+* **Existing Flatpaks** are never moved. If there are some already, the container log (`[Lutris]`) says which folder to move.
+* **Downloads:** Lutris keeps downloading and installing after a stream ends; games started through it are closed. An HDR change restarts the whole session and does stop its downloads.
 
 ### Optional: DLSS Frame Generation on RTX 20 / 30 (experimental)
 
