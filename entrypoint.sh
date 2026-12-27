@@ -43,6 +43,37 @@ if [ -x "/usr/local/bin/scripts/watchdog.sh" ]; then
     /usr/local/bin/scripts/watchdog.sh &
 fi
 
+start_sunshine() {
+    echo "    [Supervisor] Starting Sunshine..."
+    sunshine &
+    SUNSHINE_PID=$!
+    SUNSHINE_STARTED=$SECONDS
+    SUNSHINE_RETRY_AT=""
+}
+
+# Sunshine sometimes exits on its own while the session keeps running; without it no client can
+# connect. Start it again, waiting longer (up to 60 s) each time it exits soon after its start.
+check_sunshine() {
+    local rc=0
+    [ -n "$SUNSHINE_PID" ] || return 0
+    if [ -n "$SUNSHINE_RETRY_AT" ]; then
+        if [ "$SECONDS" -ge "$SUNSHINE_RETRY_AT" ]; then start_sunshine; fi
+        return 0
+    fi
+    if kill -0 "$SUNSHINE_PID" 2>/dev/null; then return 0; fi
+
+    wait "$SUNSHINE_PID" 2>/dev/null || rc=$?
+    if [ $((SECONDS - SUNSHINE_STARTED)) -ge 60 ]; then
+        SUNSHINE_DELAY=2
+    else
+        SUNSHINE_DELAY=$((SUNSHINE_DELAY * 2))
+        if [ "$SUNSHINE_DELAY" -gt 60 ]; then SUNSHINE_DELAY=60; fi
+    fi
+    SUNSHINE_RETRY_AT=$((SECONDS + SUNSHINE_DELAY))
+    # Exit codes above 128 are signals: 134 abort, 137 killed, 139 segfault
+    echo "    [Supervisor] WARNING: Sunshine exited (code $rc), restarting it in ${SUNSHINE_DELAY}s"
+}
+
 # --- 3. SUPERVISOR LOOP ---
 while true; do
     echo "--- [Supervisor] Starting Session ---"
@@ -51,6 +82,8 @@ while true; do
     # PHASE A: TEARDOWN
     # ----------------------------------------
     rm -f /tmp/trigger_restart
+    SUNSHINE_PID=""
+    SUNSHINE_DELAY=1
     
     # Steam's restart loop and guard outlive Hyprland; stop them first so they don't restart Steam
     pkill -f '/usr/local/bin/scripts/steam_(loop|guard)\.sh' || true
@@ -148,9 +181,7 @@ while true; do
         fi
         chown steam:steam "$SUNSHINE_CONF"
         
-        echo "    [Supervisor] Starting Sunshine..."
-        sunshine &
-        SUNSHINE_PID=$!
+        start_sunshine
 
         # Drop the display to a tiny mode until someone connects
         /usr/local/bin/scripts/stream_power.sh boot &
@@ -168,6 +199,7 @@ while true; do
             echo "    >>> RESTART TRIGGER DETECTED <<<"
             break
         fi
+        check_sunshine
         sleep 0.5
     done
     
