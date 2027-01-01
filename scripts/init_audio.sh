@@ -25,6 +25,36 @@ pulse.properties = {
 }
 EOF
 
+# Client microphone: receive the RTP stream that client/moonlight-mic sends and offer it as an input device.
+# Silent while nobody sends. ignore-ssrc: every start of the sender is a new RTP source.
+MIC_CONF=/etc/pipewire/pipewire.conf.d/20-client-mic.conf
+rm -f "$MIC_CONF"
+if [ "${CLIENT_MIC:-0}" = "1" ]; then
+    cat > "$MIC_CONF" <<EOF
+context.modules = [
+    {   name = libpipewire-module-rtp-source
+        flags = [ nofail ]
+        args = {
+            source.ip           = 0.0.0.0
+            source.port         = ${CLIENT_MIC_PORT:-46000}
+            sess.latency.msec   = ${CLIENT_MIC_LATENCY:-50}
+            sess.ignore-ssrc    = true
+            node.always-process = true
+            audio.format        = S16BE
+            audio.rate          = 48000
+            audio.channels      = 1
+            audio.position      = [ MONO ]
+            stream.props = {
+                media.class      = Audio/Source
+                node.name        = client-mic
+                node.description = "Client Microphone"
+            }
+        }
+    }
+]
+EOF
+fi
+
 # Cleanup
 rm -rf $XDG_RUNTIME_DIR/pipewire-* $XDG_RUNTIME_DIR/pulse
 rm -rf /home/steam/.local/state/wireplumber
@@ -105,3 +135,9 @@ su - steam -c "export XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR && \
 
 su - steam -c "export XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR && \
                pactl set-default-sink sunshine-stereo"
+
+if [ -f "$MIC_CONF" ]; then
+    echo "Configuring client microphone (UDP port ${CLIENT_MIC_PORT:-46000})..."
+    su - steam -c "export XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR && pactl set-default-source client-mic" || \
+        echo "  -> [Warn] Client microphone is not available"
+fi

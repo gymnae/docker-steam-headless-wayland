@@ -155,6 +155,23 @@ lxc.apparmor.raw: mount
 * Select the Sunshine server
 * When you change the resolution, refresh rate, or HDR, select "Quit" in your Streaming Client instead of “Connect”. This triggers a restart of the Hyprland session in your Docker container, thereby enabling the adaptation to your client's requirements. This is only needed if you change clients, e.g., Desktop to Steam Deck, or when you connect from a remote location via VPN.
 
+### Optional: microphone for in-game voice (Linux clients, Steam Deck)
+
+Moonlight and Sunshine don't transmit a microphone. The script `client/moonlight-mic` sends it next to the stream, with the PipeWire that SteamOS and current Linux desktops already have.
+
+1. Set `CLIENT_MIC=1` in your `docker-compose.yml` and recreate the container. Without host networking, also publish UDP port 46000.
+2. Copy [`client/moonlight-mic`](client/moonlight-mic) to the client, e.g. to your home folder, and make it executable (`chmod +x ~/moonlight-mic`).
+3. Start Moonlight through it: `~/moonlight-mic IPOFYOURLXC`. It finds a native or Flatpak Moonlight.
+   * **Steam Deck:** in desktop mode, add the script to Steam as a non-Steam game and enter the host's IP as its launch options. Then start it in Game Mode instead of Moonlight.
+
+Games on the host see it as *Client Microphone*, which is the default input.
+
+* **It sends the client's default microphone** for as long as Moonlight runs, and stops when Moonlight closes. Mute it on the client as usual.
+* **Use a headset:** there is no echo cancellation.
+* **Trusted networks only:** the audio is neither encrypted nor authenticated. Use a VPN outside your LAN.
+* **Crackling on Wi-Fi?** Raise `CLIENT_MIC_LATENCY` (default 50 ms).
+* `sendmsg() failed: Connection refused` on the client is harmless: no game is using the microphone at that moment.
+
 ### Access file browser
 
 Since this image is not designed to expose the resulting container to the internet or to malicious local network users, there is minimal friction in using all components. Like the file browser.

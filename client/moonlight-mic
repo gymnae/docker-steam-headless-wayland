@@ -1,0 +1,72 @@
+#!/bin/bash
+# Starts Moonlight and sends this computer's default microphone to the streaming host while it runs.
+# The host needs CLIENT_MIC=1. Needs only PipeWire, which SteamOS and current desktops already have.
+#
+#   moonlight-mic HOST [command...]     the command defaults to Moonlight (native or Flatpak)
+#
+# MIC_PORT=46000   UDP port, same as CLIENT_MIC_PORT on the host
+set -u
+
+if [ $# -lt 1 ]; then
+    echo "Usage: ${0##*/} HOST [command...]" >&2
+    exit 2
+fi
+HOST=$1
+shift
+
+if [ $# -eq 0 ]; then
+    if command -v moonlight >/dev/null; then set -- moonlight
+    elif command -v moonlight-qt >/dev/null; then set -- moonlight-qt
+    else set -- flatpak run com.moonlight_stream.Moonlight
+    fi
+fi
+
+MIC_PID=""
+CONF=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/moonlight-mic.XXXXXX.conf") || exit 1
+cleanup() {
+    [ -n "$MIC_PID" ] && kill "$MIC_PID" 2>/dev/null
+    rm -f "$CONF"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+# PipeWire's RTP module only takes IP addresses
+IP=$(getent ahostsv4 "$HOST" | awk 'NR == 1 {print $1}')
+if [ -z "$IP" ]; then
+    echo "moonlight-mic: can't resolve $HOST, starting without microphone" >&2
+else
+    cat > "$CONF" <<EOF
+context.spa-libs = {
+    audio.convert.* = audioconvert/libspa-audioconvert
+    support.*       = support/libspa-support
+}
+context.modules = [
+    { name = libpipewire-module-protocol-native }
+    { name = libpipewire-module-client-node }
+    { name = libpipewire-module-adapter }
+    {   name = libpipewire-module-rtp-sink
+        args = {
+            destination.ip   = "$IP"
+            destination.port = ${MIC_PORT:-46000}
+            net.ttl          = 64
+            rtp.ptime        = 5
+            audio.format     = S16BE
+            audio.rate       = 48000
+            audio.channels   = 1
+            audio.position   = [ MONO ]
+            stream.props = {
+                media.class      = Stream/Input/Audio
+                node.name        = moonlight-mic
+                node.description = "Moonlight microphone"
+            }
+        }
+    }
+]
+EOF
+    # pdeathsig: never leave the microphone on, even if this script is killed hard
+    setpriv --pdeathsig TERM pipewire -c "$CONF" &
+    MIC_PID=$!
+fi
+
+"$@"

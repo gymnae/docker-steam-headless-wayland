@@ -57,6 +57,8 @@ Both outlive Hyprland, so the supervisor kills them on teardown and each kills o
 
 **Lutris (`init_lutris.sh`).** With `GAMES_DIR` set, writes `$GAMES_DIR/lutris` as Lutris' default folder (only if none is set) and links `~/.local/share/flatpak` to `$GAMES_DIR/flatpak`, because Lutris only installs Flatpaks to the default user location. Without it the link points to `~/Games/flatpak`: a real folder there would block a later `GAMES_DIR`.
 
+**Client microphone (`CLIENT_MIC=1`).** Independent of Sunshine: `init_audio.sh` loads PipeWire's `rtp-source` as the default input `client-mic`, and `client/moonlight-mic` (runs on the client, not in the image) sends the client's mic to it while Moonlight runs. Format, rate and channels must match on both sides. It has to stay an `Audio/Source`: the watchdog would move a playback stream to the Sunshine sink.
+
 **Watchdog (every 5 s).** Fixes permissions on hotplugged input devices, mirrors hidraw nodes into the container's `/dev`, and keeps the default sink and all audio streams on a Sunshine sink.
 
 ## Constraints that are easy to break
